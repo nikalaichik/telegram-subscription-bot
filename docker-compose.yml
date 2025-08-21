@@ -1,0 +1,19 @@
+version: '3.8'
+
+services:
+  telegram-bot:
+    build: .
+    container_name: subscription-bot
+    restart: unless-stopped
+    environment:
+      - BOT_TOKEN=${BOT_TOKEN}
+      - PAYMENTS_TOKEN=${PAYMENTS_TOKEN}
+      - CHANNEL_ID=${CHANNEL_ID}
+      - TIMEZONE=Europe/Minsk
+      - LOG_LEVEL=INFO
+      - ADMIN_IDS=${ADMIN_IDS}
+    volumes:
+      - ./data:/app/app  # Монтируем директорию для БД
+      - ./logs:/app/logs  # Монтируем директорию для логов
+    env_file:
+      - .env

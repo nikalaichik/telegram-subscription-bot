@@ -1,0 +1,76 @@
+import asyncio
+import logging
+from datetime import datetime, timedelta
+from typing import List, Optional
+from aiogram import Bot
+from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
+
+
+async def send_message_safe(bot: Bot, user_id: int, text: str, **kwargs) -> bool:
+    """Безопасная отправка сообщения с обработкой ошибок"""
+    try:
+        await bot.send_message(user_id, text, **kwargs)
+        return True
+    except TelegramForbiddenError:
+        logging.warning(f"Пользователь {user_id} заблокировал бота")
+        return False
+    except TelegramBadRequest as e:
+        logging.error(f"Ошибка отправки сообщения пользователю {user_id}: {e}")
+        return False
+    except Exception as e:
+        logging.error(f"Неожиданная ошибка при отправке сообщения пользователю {user_id}: {e}")
+        return False
+
+
+async def bulk_send_messages(bot: Bot, user_ids: List[int], text: str, delay: float = 0.1, **kwargs) -> dict:
+    """Массовая отправка сообщений с задержкой"""
+    results = {"sent": 0, "failed": 0, "blocked": 0}
+
+    for user_id in user_ids:
+        try:
+            await bot.send_message(user_id, text, **kwargs)
+            results["sent"] += 1
+        except TelegramForbiddenError:
+            results["blocked"] += 1
+        except Exception:
+            results["failed"] += 1
+
+        # Небольшая задержка для избежания rate limiting
+        await asyncio.sleep(delay)
+
+    return results
+
+
+def format_time_remaining(end_date: datetime) -> str:
+    """Форматирование оставшегося времени до окончания подписки"""
+    now = datetime.now()
+    delta = end_date - now
+
+    if delta.days > 0:
+        return f"{delta.days} дн."
+    elif delta.seconds > 3600:
+        hours = delta.seconds // 3600
+        return f"{hours} ч."
+    elif delta.seconds > 60:
+        minutes = delta.seconds // 60
+        return f"{minutes} мин."
+    else:
+        return "менее минуты"
+
+
+def get_subscription_price_text(months: int) -> str:
+    """Получить текст с ценой и скидкой для подписки"""
+    prices = {1: 30, 3: 80, 6: 150}
+    base_price = 30
+
+    if months not in prices:
+        return f"{months} мес. - {months * base_price} BYN"
+
+    actual_price = prices[months]
+    full_price = months * base_price
+
+    if actual_price < full_price:
+        discount = round(100 * (1 - actual_price / full_price))
+        return f"{months} мес. - {actual_price} BYN (скидка {discount}%)"
+    else:
+        return f"{months} мес. - {actual_price} BYN"
